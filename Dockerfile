@@ -43,7 +43,8 @@ EXPOSE 3000
 ENV PORT=3000 HOSTNAME=0.0.0.0
 
 # เติมข้อมูลตัวอย่างเฉพาะเมื่อฐานข้อมูลยังว่าง (ครั้งแรกเท่านั้น) แล้วค่อยเริ่มเซิร์ฟเวอร์
+# ล้างแล้วเติมข้อมูลใหม่ครั้งเดียว: ตั้ง RESEED_TOKEN เป็นค่าใหม่แล้ว deploy (จำค่าล่าสุดไว้ใน /app/data/.reseed restart ซ้ำจึงไม่ล้างอีก)
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
   CMD wget -qO- http://127.0.0.1:3000/ >/dev/null 2>&1 || exit 1
 
-CMD ["sh", "-c", "node scripts/seed.mjs --if-empty && node server.js"]
+CMD ["sh", "-c", "if [ -n \"$RESEED_TOKEN\" ] && [ \"$(cat /app/data/.reseed 2>/dev/null)\" != \"$RESEED_TOKEN\" ]; then node scripts/seed.mjs && echo \"$RESEED_TOKEN\" > /app/data/.reseed; else node scripts/seed.mjs --if-empty; fi && node server.js"]
