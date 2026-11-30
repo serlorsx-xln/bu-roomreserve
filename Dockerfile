@@ -36,6 +36,8 @@ COPY --from=builder --chown=nextjs:nodejs /app/node_modules/bcryptjs ./node_modu
 # ฐานข้อมูล SQLite อยู่ใน volume เพื่อให้ข้อมูลอยู่รอดตอน container สร้างใหม่
 RUN mkdir -p /app/data && chown nextjs:nodejs /app/data
 ENV DATABASE_PATH=/app/data/dev.db
+# เปลี่ยนค่านี้แล้ว deploy = ล้างและเติมข้อมูลตัวอย่างใหม่ 1 ครั้ง (ล่าสุด: ก่อนนำเสนอ 2 ธ.ค. 2569)
+ENV RESEED_TOKEN=2026-11-30
 VOLUME /app/data
 
 USER nextjs
