@@ -12,7 +12,11 @@ async function forward(request: Request): Promise<Response> {
   const user = await getCurrentUser();
   const url = new URL(request.url);
   if (!user) {
-    return Response.redirect(new URL(`/login?next=${encodeURIComponent(url.pathname)}`, url), 303);
+    // ใช้ path อย่างเดียว ไม่ใช้ request.url เพราะบนเซิร์ฟเวอร์ request.url เป็นที่อยู่ภายใน (0.0.0.0:3000)
+    return new Response(null, {
+      status: 303,
+      headers: { location: `/login?next=${encodeURIComponent(url.pathname)}` },
+    });
   }
   if (user.role !== "ADMIN") {
     return new Response("เฉพาะผู้ดูแลระบบ", { status: 403 });
