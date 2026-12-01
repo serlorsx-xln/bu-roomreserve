@@ -28,7 +28,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         }
         pendingCount={pendingCount}
       />
-      <SidebarInset className="min-w-0 bg-canvas">
+      <SidebarInset className="bg-canvas">
         {/* แถบบนสำหรับมือถือ (เดสก์ท็อปใช้เมนูด้านซ้าย) */}
         <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b bg-background/95 px-3 backdrop-blur md:hidden">
           <SidebarTrigger aria-label="เปิดเมนู" />

@@ -78,7 +78,6 @@ export function AppSidebar({ user, pendingCount }: { user: SidebarUser; pendingC
                 active={isActive("/admin")}
               />
               <NavLink item={{ href: "/admin/rooms", label: "จัดการอาคาร/ห้อง" }} active={isActive("/admin/rooms")} />
-              <NavLink item={{ href: "/admin/database", label: "ฐานข้อมูล" }} active={isActive("/admin/database")} />
             </SidebarMenu>
           </SidebarGroup>
         )}
