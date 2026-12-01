@@ -23,6 +23,11 @@ ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 TZ=Asia/Bangkok
 # ผู้ใช้ที่ไม่ใช่ root (ความปลอดภัย)
 RUN addgroup -S nodejs && adduser -S nextjs -G nodejs
 
+# โปรแกรมจัดการฐานข้อมูล sqlite-web (แบบ phpMyAdmin สำหรับ SQLite) เปิดผ่านเว็บที่ /db
+# รันในเครื่องเดียวกันที่ 127.0.0.1:8081 ภายนอกเข้าตรงไม่ได้ ต้องผ่าน src/app/db ซึ่งตรวจว่าเป็นผู้ดูแลระบบ
+RUN apk add --no-cache python3 py3-pip \
+ && pip install --no-cache-dir --break-system-packages sqlite-web==0.8.2
+
 # ไฟล์ standalone + static + public จากขั้นคอมไพล์
 COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
 COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
@@ -44,9 +49,9 @@ USER nextjs
 EXPOSE 3000
 ENV PORT=3000 HOSTNAME=0.0.0.0
 
-# เติมข้อมูลตัวอย่างเฉพาะเมื่อฐานข้อมูลยังว่าง (ครั้งแรกเท่านั้น) แล้วค่อยเริ่มเซิร์ฟเวอร์
+# เติมข้อมูลตัวอย่างเฉพาะเมื่อฐานข้อมูลยังว่าง (ครั้งแรกเท่านั้น) แล้วเปิด sqlite-web (อ่านอย่างเดียว -r) และเซิร์ฟเวอร์เว็บ
 # ล้างแล้วเติมข้อมูลใหม่ครั้งเดียว: ตั้ง RESEED_TOKEN เป็นค่าใหม่แล้ว deploy (จำค่าล่าสุดไว้ใน /app/data/.reseed restart ซ้ำจึงไม่ล้างอีก)
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
   CMD wget -qO- http://127.0.0.1:3000/ >/dev/null 2>&1 || exit 1
 
-CMD ["sh", "-c", "if [ -n \"$RESEED_TOKEN\" ] && [ \"$(cat /app/data/.reseed 2>/dev/null)\" != \"$RESEED_TOKEN\" ]; then node scripts/seed.mjs && echo \"$RESEED_TOKEN\" > /app/data/.reseed; else node scripts/seed.mjs --if-empty; fi && node server.js"]
+CMD ["sh", "-c", "if [ -n \"$RESEED_TOKEN\" ] && [ \"$(cat /app/data/.reseed 2>/dev/null)\" != \"$RESEED_TOKEN\" ]; then node scripts/seed.mjs && echo \"$RESEED_TOKEN\" > /app/data/.reseed; else node scripts/seed.mjs --if-empty; fi && (sqlite_web -H 127.0.0.1 -p 8081 -x -q -r -f -u /db \"$DATABASE_PATH\" > /tmp/sqlite-web.log 2>&1 &) && node server.js"]
