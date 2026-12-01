@@ -734,3 +734,58 @@ export function deleteBuilding(buildingId: number): "ok" | "has_rooms" | "not_fo
   const { changes } = conn().prepare(`DELETE FROM buildings WHERE building_id = ?`).run(buildingId);
   return changes > 0 ? "ok" : "not_found";
 }
+
+// ─── SELECT: ดูข้อมูลในตาราง (หน้า "ฐานข้อมูล" ของผู้ดูแลระบบ อ่านอย่างเดียว) ─────
+
+/** ตารางทั้ง 6 ของระบบ เรียงตามลำดับใน sql/schema.sql (แม่ก่อนลูก) */
+export const DB_TABLES = ["faculties", "users", "buildings", "rooms", "reservations", "cancellations"] as const;
+export type DbTableName = (typeof DB_TABLES)[number];
+
+export type DbColumn = { name: string; type: string; notNull: boolean; pk: boolean; references: string | null };
+export type DbValue = string | number | null;
+export type DbTableView = { columns: DbColumn[]; rows: Record<string, DbValue>[]; total: number; sql: string };
+
+/** จำนวนแถวของทุกตาราง (ตัวเลขบนแท็บ) */
+export function countTableRows(): Record<DbTableName, number> {
+  const counts = {} as Record<DbTableName, number>;
+  for (const table of DB_TABLES) {
+    counts[table] = (conn().prepare(`SELECT COUNT(*) AS n FROM ${table}`).get() as { n: number }).n;
+  }
+  return counts;
+}
+
+/**
+ * อ่านโครงสร้างและข้อมูลของตารางเดียว แถวที่เพิ่มล่าสุดขึ้นก่อน (rowid คือเลขแถวภายในของ SQLite)
+ * ชื่อตารางส่งผ่าน ? ไม่ได้ จึงรับเฉพาะชื่อที่อยู่ใน DB_TABLES เท่านั้น กัน SQL Injection
+ */
+export function readTable(table: DbTableName, limit = 200): DbTableView {
+  if (!DB_TABLES.includes(table)) throw new Error(`unknown table: ${table}`);
+
+  // PRAGMA table_info: ชื่อคอลัมน์ ชนิดข้อมูล NOT NULL และ PK | PRAGMA foreign_key_list: คอลัมน์ที่เป็น FK
+  const info = conn().prepare(`PRAGMA table_info(${table})`).all() as {
+    name: string;
+    type: string;
+    notnull: number;
+    pk: number;
+  }[];
+  const foreignKeys = conn().prepare(`PRAGMA foreign_key_list(${table})`).all() as {
+    from: string;
+    table: string;
+    to: string;
+  }[];
+  const columns = info.map((column) => {
+    const fk = foreignKeys.find((key) => key.from === column.name);
+    return {
+      name: column.name,
+      type: column.type,
+      notNull: column.notnull === 1,
+      pk: column.pk > 0,
+      references: fk ? `${fk.table}.${fk.to}` : null,
+    };
+  });
+
+  const total = (conn().prepare(`SELECT COUNT(*) AS n FROM ${table}`).get() as { n: number }).n;
+  const sql = `SELECT * FROM ${table} ORDER BY rowid DESC LIMIT ?`;
+  const rows = conn().prepare(sql).all(limit) as Record<string, DbValue>[];
+  return { columns, rows, total, sql: sql.replace("?", String(limit)) };
+}
